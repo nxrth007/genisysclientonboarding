@@ -262,6 +262,16 @@ describe("Legal Business Name", () => {
       assert.ok(!issueOn("businessName", { businessName: name }), name);
     }
   });
+
+  it("rejects an answer that says nothing, like Don't know", () => {
+    for (const name of ["Don't know", "don’t know", "Dont know.", "I don't know", "idk", "Not sure", "Unknown", "N/A", "None", "?", "TBD", "No business name"]) {
+      assert.ok(issueOn("businessName", { businessName: name }), name);
+    }
+    assert.match(messageOn("businessName", { businessName: "Don't know" }), /CP-575.*No registered business\? Enter the name you work under, or your own full name\./);
+    for (const name of ["No Limits Roofing", "Know How Plumbing LLC", "Nothing But Net Gutters"]) {
+      assert.ok(!issueOn("businessName", { businessName: name }), name);
+    }
+  });
 });
 
 describe("Business Address", () => {
@@ -368,5 +378,21 @@ describe("Written answers", () => {
     assert.match(warningOn("aboutBusiness", "512-555-0123"), /phone number/);
     assert.equal(warningOn("promotions", "10% off your first job"), "");
     assert.equal(stored("promotions", "none"), "None");
+  });
+
+  it("About and Main services need real words: the website is built from them", () => {
+    for (const field of ["aboutBusiness", "mainServices"]) {
+      for (const value of ["N/A", "n/a", "none", "No", "nothing", "Don't know", "idk", "Not sure", "?"]) {
+        assert.ok(issueOn(field, { [field]: value }), `${field}: ${value}`);
+      }
+    }
+    assert.match(messageOn("mainServices", { mainServices: "N/A" }), /List the services you offer/);
+    assert.match(messageOn("aboutBusiness", { aboutBusiness: "Don't know" }), /what you do, who you work for/);
+    assert.ok(!issueOn("mainServices", { mainServices: "Roof repair, gutters" }));
+    assert.ok(!issueOn("aboutBusiness", { aboutBusiness: "Family-owned roofer in Austin since 2009." }));
+    // The other written answers still take a "none".
+    for (const field of ["promotions", "whyChooseYou", "brandColors", "faqs"]) {
+      assert.ok(!issueOn(field, { [field]: "N/A" }), field);
+    }
   });
 });

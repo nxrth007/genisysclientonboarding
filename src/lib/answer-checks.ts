@@ -139,6 +139,15 @@ const isWebsite = (s: string) => WEB_ONLY.test(clean(s));
 const NONE =
   /^(?:n\/?a|n\.a\.?|none|no|nope|nothing|no website|no site|not yet|none yet|don'?t have (?:one|a website|any)|do not have (?:one|a website|any)|-+|x)$/i;
 const isNone = (s: string) => NONE.test(clean(s).replace(/[.!]+$/, ""));
+/** Answers that mean "I don't know": as a business name or a description, they leave nothing to use. */
+const DONT_KNOW =
+  /^(?:(?:i )?(?:don'?t|do not) know(?: yet)?|idk|dunno|not sure|unsure|unknown|not known|no idea|tbd|tba|pending|\?+|no (?:business )?name(?: yet)?)$/i;
+const isDontKnow = (s: string) =>
+  DONT_KNOW.test(
+    clean(s)
+      .replace(/[’‘`´]/g, "'")
+      .replace(/[.!]+$/, ""),
+  );
 
 /** Endings that are always a typo: abc@gmail.con, abcroofing.cmo. */
 const TLD_TYPOS: Record<string, string> = {
@@ -366,6 +375,13 @@ function checkBusinessName(v: string): AnswerCheck {
     return {
       error: "Enter your business's legal name, exactly as it appears on your IRS CP-575 letter.",
     };
+  // "Don't know" became a client's name in the Hub, and the name on their website (2026-11-30).
+  if (isNone(s) || isDontKnow(s)) {
+    return {
+      error:
+        "Enter your business's legal name, exactly as it appears on your IRS CP-575 letter. No registered business? Enter the name you work under, or your own full name.",
+    };
+  }
   if (hasEmail(s)) {
     return {
       error:
@@ -888,6 +904,18 @@ const TOPIC: Record<string, string> = {
     "This question asks for links to your pages on review sites, e.g. yelp.com/biz/yourbusiness.",
 };
 
+/**
+ * The two written answers the client's website is built from. "N/A" or "Don't know" here leaves the
+ * site with nothing to say (2026-11-30: a site couldn't be built from N/A for both), so they're required
+ * in words. The other written answers still take N/A or None.
+ */
+const NEEDED_FOR_SITE: Record<string, string> = {
+  aboutBusiness:
+    "Your website is written from this answer. Tell us in a sentence or two what you do, who you work for and how long you've been doing it.",
+  mainServices:
+    "Your website is built around these. List the services you offer, e.g. Roof repair, roof replacement, gutters.",
+};
+
 /** A friendly second look when a written answer is plainly something else. Never blocks. */
 function writtenAnswerWarning(id: string, v: string): AnswerCheck {
   const s = clean(v);
@@ -1023,6 +1051,9 @@ export function checkAnswer(field: IntakeField, answers: Answers): AnswerCheck {
       return checkYear(value);
     default:
       if (!value.trim()) return { error: "Please answer this question." };
+      if (NEEDED_FOR_SITE[field.id] && (isNone(value) || isDontKnow(value))) {
+        return { error: NEEDED_FOR_SITE[field.id] };
+      }
       return writtenAnswerWarning(field.id, value);
   }
 }
