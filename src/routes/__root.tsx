@@ -136,8 +136,10 @@ function RootComponent() {
       <MetaPixel />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
-      <footer className="px-4 py-6 text-center text-sm text-muted-foreground">
+      <footer className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-6 text-center text-sm text-muted-foreground">
         <Link to="/privacy" className="underline underline-offset-2">Privacy & tracking choices</Link>
+        <span aria-hidden="true">·</span>
+        <Link to="/terms" className="underline underline-offset-2">Terms of Service</Link>
       </footer>
     </QueryClientProvider>
   );

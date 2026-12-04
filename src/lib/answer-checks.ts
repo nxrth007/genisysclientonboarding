@@ -1051,8 +1051,9 @@ export function checkAnswer(field: IntakeField, answers: Answers): AnswerCheck {
       return checkYear(value);
     default:
       if (!value.trim()) return { error: "Please answer this question." };
-      if (NEEDED_FOR_SITE[field.id] && (isNone(value) || isDontKnow(value))) {
-        return { error: NEEDED_FOR_SITE[field.id] };
+      const neededForSite = NEEDED_FOR_SITE[field.id];
+      if (neededForSite && (isNone(value) || isDontKnow(value))) {
+        return { error: neededForSite };
       }
       return writtenAnswerWarning(field.id, value);
   }
