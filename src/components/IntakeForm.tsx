@@ -32,6 +32,7 @@ import {
 } from "@/lib/intake-fields";
 import { ensureDeviceId } from "@/lib/device-id";
 import { submitIntake } from "@/lib/intake.functions";
+import { GBP_SETUP_STORAGE_KEY, gbpSetupLink } from "@/lib/gbp-handoff";
 import { intakeSchema } from "@/lib/intake-validation";
 import { claimAccess } from "@/lib/checkout.functions";
 import { getCustomerAccess, saveCustomerDraft } from "@/lib/customer.functions";
@@ -299,7 +300,7 @@ export default function IntakeForm({ sessionId }: { sessionId: string }) {
       const filePaths = uploads.paths();
       await saveDraft({ data: { sessionId, answers: withUploads(parsed.data.answers, userId) } });
       const deviceId = ensureDeviceId();
-      await submit({
+      const result = await submit({
         data: {
           answers: parsed.data.answers,
           filePaths,
@@ -309,6 +310,12 @@ export default function IntakeForm({ sessionId }: { sessionId: string }) {
       });
       setStatus("done");
       try { localStorage.removeItem(draftKey); } catch { /* optional storage */ }
+      // "No" to a Google Business Profile: the "You're in" page links them to their setup page.
+      try {
+        const gbp = gbpSetupLink(result?.gbpSetupUrl);
+        if (gbp) sessionStorage.setItem(GBP_SETUP_STORAGE_KEY, gbp);
+        else sessionStorage.removeItem(GBP_SETUP_STORAGE_KEY);
+      } catch { /* optional storage */ }
       queryClient.removeQueries({ queryKey: ["checkout-owner"] });
       void navigate({ to: "/step-2" });
     } catch (error) {

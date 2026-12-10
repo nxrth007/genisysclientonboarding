@@ -27,7 +27,7 @@ export async function submitCheckoutIntake(
   if (error?.code === "23505") throw new Error("Your onboarding has already been received. Contact the Lead Genisys team if you need to update it.");
   if (error) throw new Error("We couldn't save your onboarding. Please try again later.");
   try {
-    await recordIntakeSubmission({
+    const recorded = await recordIntakeSubmission({
       answers,
       filePaths: input.filePaths,
       purchaseContext: input.purchaseContext,
@@ -36,8 +36,9 @@ export async function submitCheckoutIntake(
       .update({ status: "complete", completed_at: new Date().toISOString() }).eq("customer_email", checkout.email);
     if (updateError) console.error("Could not mark checkout onboarding complete");
     await supabaseAdmin.from("onboarding_drafts").delete().eq("user_id", userId);
-    // No private answers, file URLs or Slack details in the browser response.
-    return { ok: true as const };
+    // No private answers, file URLs or Slack details in the browser response. The Google profile
+    // setup link is the client's own page, for the "You're in" page's next step.
+    return { ok: true as const, gbpSetupUrl: recorded.gbpSetupUrl };
   } catch {
     await supabaseAdmin.from("checkout_onboarding_submissions").update({ status: "needs_attention" }).eq("customer_email", checkout.email);
     throw new Error("Your details are saved, but our team needs to finish processing them. Please contact Lead Genisys; don't submit again.");

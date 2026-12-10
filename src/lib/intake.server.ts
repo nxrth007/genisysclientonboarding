@@ -88,14 +88,14 @@ export async function recordIntakeSubmission({ answers, filePaths, purchaseConte
     `/values/${SHEET_NAME}!A1:AZ1:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`,
     { method: "POST", body: JSON.stringify({ values: [row] }) },
   );
-  const [, slack] = await Promise.all([
+  const [hooks, slack] = await Promise.all([
     sendIntakeWebhooks(payload),
     onboardToSlack(payload),
     addToClientTracker(answers).catch((error) =>
       console.error("Could not add client to tracker sheet", error),
     ),
   ]);
-  return { ok: true as const, payload, slack };
+  return { ok: true as const, payload, slack, gbpSetupUrl: hooks.gbpSetupUrl };
 }
 
 /** Client tracker sheet: Client Name | Business | Contact Email | Start Date (A–D). */

@@ -1,4 +1,5 @@
 import { FILE_FIELD_LABEL, INTAKE_FIELDS } from "./intake-fields";
+import { gbpSetupLink } from "./gbp-handoff";
 import type { IntakePurchaseContext } from "./purchase-context.server";
 
 export type IntakeWebhookPayload = {
@@ -52,36 +53,44 @@ export function webhookBody(payload: IntakeWebhookPayload): string {
 }
 
 /**
- * Fire-and-forget POST of the submission to every configured webhook URL.
- * Never throws: a failing webhook must not break the client's submission.
+ * POST the submission to every configured webhook URL. Never throws: a failing
+ * webhook must not break the client's submission. Returns the Google Business
+ * Profile setup link the Lead Genisys Hub sends back for a "No" answer, if any.
  */
-export async function sendIntakeWebhooks(payload: IntakeWebhookPayload) {
+export async function sendIntakeWebhooks(payload: IntakeWebhookPayload): Promise<{ gbpSetupUrl: string | null }> {
   const raw = process.env["INTAKE_WEBHOOK_URL"] ?? "";
   const urls = raw
     .split(",")
     .map((u) => u.trim())
     .filter((u) => /^https?:\/\//i.test(u));
-  if (urls.length === 0) return;
+  if (urls.length === 0) return { gbpSetupUrl: null };
 
   const secret = process.env["INTAKE_WEBHOOK_SECRET"];
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (secret) headers["X-Webhook-Secret"] = secret;
 
   const body = webhookBody(payload);
-  await Promise.all(
+  const links = await Promise.all(
     urls.map(async (url) => {
       try {
         const res = await fetch(url, {
           method: "POST",
           headers,
           body,
+          // The Hub checks Google Maps before it answers (a few seconds); never hold the client longer than this.
+          signal: AbortSignal.timeout(25_000),
         });
         if (!res.ok) {
           console.error(`Intake webhook to ${url} failed [${res.status}]`);
+          return null;
         }
+        const reply = (await res.json().catch(() => null)) as { gbpSetupUrl?: unknown } | null;
+        return gbpSetupLink(reply?.gbpSetupUrl, url);
       } catch (error) {
         console.error(`Intake webhook to ${url} errored`, error);
+        return null;
       }
     }),
   );
+  return { gbpSetupUrl: links.find((link) => link) ?? null };
 }

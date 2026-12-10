@@ -1,5 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import OnboardingHeader from "@/components/OnboardingHeader";
+import { Button } from "@/components/ui/button";
+import { GBP_SETUP_STORAGE_KEY, gbpSetupLink } from "@/lib/gbp-handoff";
 
 export const Route = createFileRoute("/step-2")({
   head: () => ({
@@ -36,7 +40,21 @@ const checklist = [
   },
 ];
 
+/** The client's Google Business Profile setup page, when the form said they don't have one. Read after load: the server never sees it. */
+function useGbpSetupLink() {
+  const [link, setLink] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      setLink(gbpSetupLink(sessionStorage.getItem(GBP_SETUP_STORAGE_KEY)));
+    } catch {
+      /* optional storage */
+    }
+  }, []);
+  return link;
+}
+
 function Step2() {
+  const gbpLink = useGbpSetupLink();
   return (
     <div className="flex min-h-screen flex-col gradient-hero">
       <OnboardingHeader />
@@ -47,6 +65,22 @@ function Step2() {
             Welcome to Lead Genisys.
           </p>
         </div>
+
+        {gbpLink ? (
+          <section className="mx-auto mt-10 max-w-xl rounded-xl border bg-card p-6 text-left">
+            <h2 className="text-lg font-medium text-ink">Next: get your business on Google</h2>
+            <p className="mt-2 text-sm font-normal text-muted-foreground">
+              You told us you don't have a Google Business Profile yet. It's how customers find you on Google Maps.
+              We've made you a step-by-step page with your details from this form, ready to copy in.
+            </p>
+            <Button asChild variant="brand" size="lg" className="mt-5 w-full sm:w-auto">
+              <a href={gbpLink} target="_blank" rel="noopener noreferrer">
+                Set up my Google profile
+                <ArrowRight />
+              </a>
+            </Button>
+          </section>
+        ) : null}
 
         <ol className="mx-auto mt-10 max-w-xl divide-y border-y text-left">
           {checklist.map((item, i) => (
