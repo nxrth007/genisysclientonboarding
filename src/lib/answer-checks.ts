@@ -17,7 +17,8 @@ import type { IntakeField } from "./intake-fields";
  *   through intake-validation.ts); a `warning` asks for a second look and
  *   never blocks.
  * - normalizeAnswer: tidies an answer into the shape the Hub reads best: one
- *   phone format, "City ST" lists, websites with https://. Safe to run twice.
+ *   phone format, "City ST" lists, websites with https://, an EIN as
+ *   12-3456789 or the words Sole Proprietorship. Safe to run twice.
  *
  * The questions' labels never change here: they are the Google Sheet's
  * column headers, which the Hub's sheet reader matches.
@@ -837,31 +838,93 @@ function checkGoogleLink(v: string): AnswerCheck {
 
 // ------------------------------------------------------------------- EIN
 
+/** What the form stores when the client has no EIN. The Hub's ClientIntake.ein is text, and a value with no 9 digits is filed as a sole proprietor. */
+export const SOLE_PROPRIETORSHIP = "Sole Proprietorship";
+
 const SSN = /^\d{3}[\s-]\d{2}[\s-]\d{4}$/;
 const EIN_LABEL = /^(?:f?ein|tax\s*id|tin)\s*(?:#|no\.?|number)?\s*[:#-]?\s*/i;
+/** LLC or Inc at the end of the name ("Acme Roofing LLC", "Acme, Inc."). "Limited Edition Painting" is not one. */
+const REGISTERED_ENTITY_ENDING =
+  /(?:^|[\s,])(?:p\.?\s?l\.?\s?l\.?\s?c\.?|l\.?\s?l\.?\s?c\.?|inc\.?|incorporated)\s*$/i;
+const SOLE_PROP_ENTITY_WARNING =
+  "Sole proprietor business names can't include LLC or Inc. If this business has an EIN, enter it above. If you work on your own, use the name you work under, without LLC or Inc.";
+
+const EIN_EITHER =
+  "Enter a 9-digit EIN, like 12-3456789, or type Sole Proprietorship if you don't have one.";
+
+function prepareEin(raw: string): string {
+  return clean(raw).replace(/[–—]/g, "-");
+}
+
+/**
+ * "sole prop", "Sole Proprietor", "N/A - sole proprietorship": the phrase,
+ * case and light punctuation aside, with a short lead-in like N/A or "no EIN".
+ */
+export function isSoleProprietorAnswer(raw: string): boolean {
+  const s = prepareEin(raw)
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/[().]/g, " ")
+    .replace(/[-/,:]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!s) return false;
+  const filler =
+    /^(?:(?:n a|na|none|not applicable|no ein|no tax id|no tin|without an ein|without ein|no|i am(?: a)?|im(?: a)?)\s+)+|(?:\s+(?:n a|na|none|not applicable|no ein|no tax id|no tin|without an ein|without ein))+$/g;
+  let core = s;
+  for (let i = 0; i < 3; i++) {
+    const next = core.replace(filler, "").trim();
+    if (next === core) break;
+    core = next;
+  }
+  return /^(?:a\s+)?sole\s+prop(?:rietors?(?:ships?)?)?$/.test(core);
+}
+
+function einParts(raw: string): { bare: string; digits: string } {
+  const bare = prepareEin(raw).replace(EIN_LABEL, "");
+  return { bare, digits: bare.replace(/\D/g, "") };
+}
 
 function normalizeEin(v: string): string {
-  const s = clean(v);
-  const bare = s.replace(EIN_LABEL, "");
-  const d = bare.replace(/\D/g, "");
-  return d.length === 9 && /^[\d\s-]+$/.test(bare) && !SSN.test(bare)
-    ? `${d.slice(0, 2)}-${d.slice(2)}`
+  const s = prepareEin(v);
+  if (isSoleProprietorAnswer(s)) return SOLE_PROPRIETORSHIP;
+  const { bare, digits } = einParts(s);
+  return digits.length === 9 && /^[\d\s-]+$/.test(bare) && !SSN.test(bare)
+    ? `${digits.slice(0, 2)}-${digits.slice(2)}`
     : s;
 }
 
 function checkEin(v: string): AnswerCheck {
-  const s = clean(v);
-  const where = "It's on your IRS CP-575 letter.";
-  if (!s) return { error: `Enter your EIN: 9 digits, like 12-3456789. ${where}` };
-  if (SSN.test(s.replace(EIN_LABEL, ""))) {
+  const s = prepareEin(v);
+  if (!s) {
     return {
-      error:
-        "That looks like a Social Security number. Enter your business's EIN instead: 9 digits, like 12-3456789, from your IRS CP-575 letter.",
+      error: `Enter your EIN: 9 digits, like 12-3456789. No EIN? Type Sole Proprietorship.`,
     };
   }
-  const d = s.replace(/\D/g, "");
-  if (d && d.length !== 9)
-    return { error: `An EIN has 9 digits, like 12-3456789. Please check it. ${where}` };
+  if (isSoleProprietorAnswer(s)) return {};
+  const { bare, digits } = einParts(s);
+  if (SSN.test(bare)) {
+    return {
+      error:
+        "That looks like a Social Security number. Enter your business's EIN instead: 9 digits, like 12-3456789, from your IRS CP-575 letter. No EIN? Type Sole Proprietorship.",
+    };
+  }
+  if (digits && digits.length !== 9) {
+    return {
+      error: `An EIN has 9 digits, like 12-3456789. Please check it. No EIN? Type Sole Proprietorship.`,
+    };
+  }
+  if (digits.length === 9 && /^[\d\s-]+$/.test(bare)) return {};
+  return { error: EIN_EITHER };
+}
+
+function solePropEntityWarning(answers: Answers): AnswerCheck {
+  if (
+    isSoleProprietorAnswer(answers["ein"] ?? "") &&
+    REGISTERED_ENTITY_ENDING.test(clean(answers["businessName"] ?? ""))
+  ) {
+    return { warning: SOLE_PROP_ENTITY_WARNING };
+  }
   return {};
 }
 
@@ -1026,8 +1089,12 @@ export function checkAnswer(field: IntakeField, answers: Answers): AnswerCheck {
       return checkEin(value);
     case "fullName":
       return checkFullName(value);
-    case "businessName":
-      return checkBusinessName(value);
+    case "businessName": {
+      const check = checkBusinessName(value);
+      if (check.error) return check;
+      const entity = solePropEntityWarning(answers);
+      return entity.warning ? entity : check;
+    }
     case "businessContact":
     case "customerPhone":
       return checkPhone(value, field.id);
@@ -1049,12 +1116,13 @@ export function checkAnswer(field: IntakeField, answers: Answers): AnswerCheck {
       return checkGoogleLink(value);
     case "yearStarted":
       return checkYear(value);
-    default:
+    default: {
       if (!value.trim()) return { error: "Please answer this question." };
       const neededForSite = NEEDED_FOR_SITE[field.id];
       if (neededForSite && (isNone(value) || isDontKnow(value))) {
         return { error: neededForSite };
       }
       return writtenAnswerWarning(field.id, value);
+    }
   }
 }

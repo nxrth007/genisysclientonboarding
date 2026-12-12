@@ -34,11 +34,13 @@ export type IntakeField = {
 export const INTAKE_FIELDS: IntakeField[] = [
   {
     id: "ein",
-    label: "EIN (Employer Identification Number) — needed to send text messages to potential clients",
+    label:
+      "EIN (Employer Identification Number) — needed to send text messages to potential clients",
     short: "EIN",
     type: "text",
-    placeholder: "XX-XXXXXXX",
-    help: "We use your EIN to register your business for A2P 10DLC text messaging compliance. Wireless carriers require a verified business identity before marketing texts can be delivered — without this registration, messages to potential clients get filtered or blocked.",
+    placeholder: "12-3456789 or Sole Proprietorship",
+    note: "No EIN? If you operate as a sole proprietor, type Sole Proprietorship. Please don't use an EIN for a business you no longer operate; it has to match your business name. Sole proprietor business names can't include LLC or Inc.",
+    help: "We use your EIN to register your business for A2P 10DLC text messaging. No EIN? Type Sole Proprietorship and we file toll-free and A2P verification as a sole proprietor. Carriers need a verified business identity before marketing texts can be delivered.",
   },
   {
     id: "fullName",
@@ -208,7 +210,8 @@ export const INTAKE_FIELDS: IntakeField[] = [
     afterFiles: true,
     section: {
       title: "Help us get you found on Google",
-      intro: "A few quick details that help your business show up on Google and in AI answers like ChatGPT.",
+      intro:
+        "A few quick details that help your business show up on Google and in AI answers like ChatGPT.",
     },
   },
   {

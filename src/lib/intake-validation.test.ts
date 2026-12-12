@@ -1,7 +1,13 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { checkAnswer, formatPhoneAsTyped, normalizeAnswer } from "./answer-checks";
+import {
+  checkAnswer,
+  formatPhoneAsTyped,
+  normalizeAnswer,
+  SOLE_PROPRIETORSHIP,
+} from "./answer-checks";
+import { buildIntakeWebhookPayload } from "./intake-webhook.server";
 import { INTAKE_FIELDS, SHEET_HEADERS } from "./intake-fields";
 import { intakeSchema } from "./intake-validation";
 
@@ -127,16 +133,96 @@ describe("EIN", () => {
     if (!result.success) {
       assert.ok(result.error.issues.some((issue) => issue.path[1] === "ein"));
     }
+    assert.match(messageOn("ein", { ein: "" }), /Sole Proprietorship/);
   });
 
-  it("accepts a filled EIN", () => {
+  it("accepts a 9-digit EIN with or without the dash", () => {
     assert.equal(intakeSchema.safeParse(inputWithEin("12-3456789")).success, true);
+    assert.equal(stored("ein", "123456789"), "12-3456789");
+    assert.equal(stored("ein", "12 3456789"), "12-3456789");
+    assert.equal(stored("ein", "EIN: 12-3456789"), "12-3456789");
+    assert.equal(stored("ein", "12–3456789"), "12-3456789");
   });
 
   it("needs 9 digits, and isn't a Social Security number", () => {
     assert.ok(issueOn("ein", { ein: "12-345678" }));
+    assert.match(messageOn("ein", { ein: "12-345678" }), /9 digits/);
     assert.match(messageOn("ein", { ein: "123-45-6789" }), /Social Security/);
-    assert.equal(stored("ein", "123456789"), "12-3456789");
+    assert.ok(issueOn("ein", { ein: "1234567890" }));
+    assert.match(messageOn("ein", { ein: "hello" }), /Sole Proprietorship/);
+    assert.match(messageOn("ein", { ein: "N/A" }), /Sole Proprietorship/);
+    assert.ok(issueOn("ein", { ein: "not a sole proprietor" }));
+  });
+
+  it("accepts Sole Proprietorship and small variants, stored as that exact text", () => {
+    for (const typed of [
+      "Sole Proprietorship",
+      "sole proprietor",
+      "SOLE PROP",
+      "sole prop.",
+      "N/A - sole proprietor",
+      "n/a: Sole Proprietorship",
+      "NA - sole prop",
+      "no EIN - sole proprietor",
+      "I'm a sole proprietor",
+      "sole-proprietorship",
+      "Sole Proprietor (no EIN)",
+    ]) {
+      assert.equal(stored("ein", typed), SOLE_PROPRIETORSHIP, typed);
+    }
+    assert.equal(normalizeAnswer("ein", SOLE_PROPRIETORSHIP), SOLE_PROPRIETORSHIP);
+  });
+
+  it("sends Sole Proprietorship to the Hub as text, which files as no EIN", () => {
+    const parsed = intakeSchema.safeParse(inputWithEin("n/a - sole prop"));
+    assert.equal(parsed.success, true);
+    if (!parsed.success) return;
+    const ein = parsed.data.answers["ein"];
+    assert.equal(typeof ein, "string");
+    assert.equal(ein, SOLE_PROPRIETORSHIP);
+    assert.equal(ein.replace(/\D/g, ""), "");
+    const payload = buildIntakeWebhookPayload(parsed.data.answers, [], "2026-12-12T00:00:00.000Z");
+    assert.equal(payload.answers["ein"], SOLE_PROPRIETORSHIP);
+    assert.equal(JSON.parse(JSON.stringify(payload.answers["ein"])), SOLE_PROPRIETORSHIP);
+  });
+
+  it("warns when a sole proprietorship name ends in LLC or Inc, and still submits", () => {
+    const sole = { ...baseAnswers(), ein: SOLE_PROPRIETORSHIP };
+    const name = INTAKE_FIELDS.find((field) => field.id === "businessName")!;
+    assert.match(
+      checkAnswer(name, { ...sole, businessName: "Lopez Home Services LLC" }).warning ?? "",
+      /LLC or Inc/,
+    );
+    assert.match(
+      checkAnswer(name, { ...sole, businessName: "Acme Roofing, Inc." }).warning ?? "",
+      /LLC or Inc/,
+    );
+    assert.match(
+      checkAnswer(name, { ...sole, businessName: "North Star PLLC" }).warning ?? "",
+      /LLC or Inc/,
+    );
+    assert.equal(
+      checkAnswer(name, { ...sole, businessName: "Jake's Property Maintenance" }).warning,
+      undefined,
+    );
+    assert.equal(
+      checkAnswer(name, { ...sole, businessName: "Limited Edition Painting" }).warning,
+      undefined,
+    );
+    assert.equal(
+      checkAnswer(name, {
+        ...baseAnswers(),
+        ein: "12-3456789",
+        businessName: "Lopez Home Services LLC",
+      }).warning,
+      undefined,
+    );
+    assert.equal(
+      intakeSchema.safeParse(
+        inputWith({ ein: "sole prop", businessName: "Lopez Home Services LLC" }),
+      ).success,
+      true,
+    );
   });
 });
 
@@ -264,10 +350,26 @@ describe("Legal Business Name", () => {
   });
 
   it("rejects an answer that says nothing, like Don't know", () => {
-    for (const name of ["Don't know", "don’t know", "Dont know.", "I don't know", "idk", "Not sure", "Unknown", "N/A", "None", "?", "TBD", "No business name"]) {
+    for (const name of [
+      "Don't know",
+      "don’t know",
+      "Dont know.",
+      "I don't know",
+      "idk",
+      "Not sure",
+      "Unknown",
+      "N/A",
+      "None",
+      "?",
+      "TBD",
+      "No business name",
+    ]) {
       assert.ok(issueOn("businessName", { businessName: name }), name);
     }
-    assert.match(messageOn("businessName", { businessName: "Don't know" }), /CP-575.*No registered business\? Enter the name you work under, or your own full name\./);
+    assert.match(
+      messageOn("businessName", { businessName: "Don't know" }),
+      /CP-575.*No registered business\? Enter the name you work under, or your own full name\./,
+    );
     for (const name of ["No Limits Roofing", "Know How Plumbing LLC", "Nothing But Net Gutters"]) {
       assert.ok(!issueOn("businessName", { businessName: name }), name);
     }
@@ -382,14 +484,29 @@ describe("Written answers", () => {
 
   it("About and Main services need real words: the website is built from them", () => {
     for (const field of ["aboutBusiness", "mainServices"]) {
-      for (const value of ["N/A", "n/a", "none", "No", "nothing", "Don't know", "idk", "Not sure", "?"]) {
+      for (const value of [
+        "N/A",
+        "n/a",
+        "none",
+        "No",
+        "nothing",
+        "Don't know",
+        "idk",
+        "Not sure",
+        "?",
+      ]) {
         assert.ok(issueOn(field, { [field]: value }), `${field}: ${value}`);
       }
     }
     assert.match(messageOn("mainServices", { mainServices: "N/A" }), /List the services you offer/);
-    assert.match(messageOn("aboutBusiness", { aboutBusiness: "Don't know" }), /what you do, who you work for/);
+    assert.match(
+      messageOn("aboutBusiness", { aboutBusiness: "Don't know" }),
+      /what you do, who you work for/,
+    );
     assert.ok(!issueOn("mainServices", { mainServices: "Roof repair, gutters" }));
-    assert.ok(!issueOn("aboutBusiness", { aboutBusiness: "Family-owned roofer in Austin since 2009." }));
+    assert.ok(
+      !issueOn("aboutBusiness", { aboutBusiness: "Family-owned roofer in Austin since 2009." }),
+    );
     // The other written answers still take a "none".
     for (const field of ["promotions", "whyChooseYou", "brandColors", "faqs"]) {
       assert.ok(!issueOn(field, { [field]: "N/A" }), field);
