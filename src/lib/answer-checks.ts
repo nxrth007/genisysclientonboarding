@@ -412,6 +412,53 @@ function checkBusinessName(v: string): AnswerCheck {
   return {};
 }
 
+// ------------------------------------------- business name for the website
+
+const EXAMPLE_DBA = "e.g. Lopez Roofing";
+/** "Same", "Same as above", "same as legal name", "ditto": the website needs the name itself. */
+const SAME_AS = /^(?:(?:the )?same(?: (?:as|as the) .*| one| name)?|ditto|see above|as above)$/i;
+
+/**
+ * The name customers see (the DBA question). Clients put that name in Legal
+ * Business Name instead of what's on their CP-575, so the site and the
+ * texting filings got the wrong one; this box gives it its own place.
+ */
+function checkDbaName(v: string): AnswerCheck {
+  const s = clean(v);
+  if (!s || isNone(s) || isDontKnow(s)) {
+    return {
+      error: `Enter the name you want on your website, ${EXAMPLE_DBA}. If it's the same as your legal business name, type that name here again.`,
+    };
+  }
+  if (SAME_AS.test(s.replace(/[.!]+$/, ""))) {
+    return {
+      error: `Type the name itself, ${EXAMPLE_DBA}, even if it's the same as your legal business name.`,
+    };
+  }
+  if (hasEmail(s)) {
+    return {
+      error: `That's an email address. Put the name you want on your website here, ${EXAMPLE_DBA}. Your email goes in the email question below.`,
+    };
+  }
+  if (looksLikePhone(s)) {
+    return {
+      error: `That's a phone number. Put the name you want on your website here, ${EXAMPLE_DBA}.`,
+    };
+  }
+  if (looksLikeAddress(s) || ENDS_STATE_ZIP.test(s)) {
+    return {
+      error: `That looks like an address. Put the name you want on your website here, ${EXAMPLE_DBA}. Your address goes in Business Address below.`,
+    };
+  }
+  if (isWebsite(s)) {
+    return {
+      error: `That's a web address. Put your business's name here the way it should read on your website, ${EXAMPLE_DBA}.`,
+    };
+  }
+  if (letters(s) < 2) return { error: `Enter the name you want on your website, ${EXAMPLE_DBA}.` };
+  return {};
+}
+
 // ---------------------------------------------------------------- address
 
 const PO_BOX = /\b(?:p\.?\s*o\.?\s*box|post\s+office\s+box|pob\s*#?\d)/i;
@@ -918,10 +965,11 @@ function checkEin(v: string): AnswerCheck {
   return { error: EIN_EITHER };
 }
 
-function solePropEntityWarning(answers: Answers): AnswerCheck {
+/** `id` is a name question: businessName or dbaName. */
+function solePropEntityWarning(answers: Answers, id: string): AnswerCheck {
   if (
     isSoleProprietorAnswer(answers["ein"] ?? "") &&
-    REGISTERED_ENTITY_ENDING.test(clean(answers["businessName"] ?? ""))
+    REGISTERED_ENTITY_ENDING.test(clean(answers[id] ?? ""))
   ) {
     return { warning: SOLE_PROP_ENTITY_WARNING };
   }
@@ -1027,6 +1075,7 @@ export function normalizeAnswer(id: string, value: string): string {
     case "fullName":
       return normalizeName(value);
     case "businessName":
+    case "dbaName":
       return clean(value);
     case "businessContact":
     case "customerPhone":
@@ -1089,10 +1138,11 @@ export function checkAnswer(field: IntakeField, answers: Answers): AnswerCheck {
       return checkEin(value);
     case "fullName":
       return checkFullName(value);
-    case "businessName": {
-      const check = checkBusinessName(value);
+    case "businessName":
+    case "dbaName": {
+      const check = field.id === "dbaName" ? checkDbaName(value) : checkBusinessName(value);
       if (check.error) return check;
-      const entity = solePropEntityWarning(answers);
+      const entity = solePropEntityWarning(answers, field.id);
       return entity.warning ? entity : check;
     }
     case "businessContact":

@@ -27,7 +27,7 @@ import {
   FIELDS_BEFORE_FILES,
   FILE_FIELD_LABEL,
   INTAKE_FIELDS,
-  SHEET_COLUMN_FIELDS,
+  ON_SCREEN_FIELDS,
   type IntakeField,
 } from "@/lib/intake-fields";
 import { ensureDeviceId } from "@/lib/device-id";
@@ -259,7 +259,7 @@ export default function IntakeForm({ sessionId }: { sessionId: string }) {
 
   /** The questions still blocking Submit, in the order they're asked. */
   const failing = submitted
-    ? SHEET_COLUMN_FIELDS.filter((f) => isAsked(f, answers) && checks[f.id]?.error)
+    ? ON_SCREEN_FIELDS.filter((f) => isAsked(f, answers) && checks[f.id]?.error)
     : [];
 
   async function handleSubmit(event: React.FormEvent) {
@@ -272,7 +272,7 @@ export default function IntakeForm({ sessionId }: { sessionId: string }) {
     const parsed = intakeSchema.safeParse({ answers: tidy, filePaths: [] });
     if (!parsed.success) {
       setStatus("error");
-      const first = SHEET_COLUMN_FIELDS.find((f) => checkAnswer(f, tidy).error);
+      const first = ON_SCREEN_FIELDS.find((f) => checkAnswer(f, tidy).error);
       if (first) {
         // After this render shows the messages, go to the first answer to fix.
         requestAnimationFrame(() => jumpTo(first.id));

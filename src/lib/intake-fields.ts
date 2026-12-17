@@ -29,6 +29,12 @@ export type IntakeField = {
   inputMode?: "text" | "email" | "tel" | "url" | "numeric";
   /** A short name for the question, in the list of answers to fix before submitting. */
   short?: string;
+  /**
+   * Asked where it belongs on the page, but stored in the Google Sheet's last
+   * column, so a question added mid-form doesn't shift the columns every
+   * earlier row (and the Hub's sheet reader) already has.
+   */
+  sheetLast?: boolean;
 };
 
 export const INTAKE_FIELDS: IntakeField[] = [
@@ -57,8 +63,17 @@ export const INTAKE_FIELDS: IntakeField[] = [
     short: "Legal Business Name",
     type: "text",
     autoComplete: "organization",
-    note: "Please note: this must be the legally registered business name exactly as it appears on your IRS CP-575 (EIN confirmation letter). Just the name: your address goes in Business Address below.",
+    note: "Please note: this must be the legally registered business name exactly as it appears on your IRS CP-575 (EIN confirmation letter). Just the name: your address goes in Business Address below, and the name customers know you by goes in the next question.",
     alert: "Please check your CP-575 or any IRS document to verify your full legal business name",
+  },
+  {
+    id: "dbaName",
+    label: "Business Name for Your Website (DBA)",
+    short: "Business name for your website",
+    type: "text",
+    placeholder: "e.g. Lopez Roofing",
+    note: "The name customers know you by. It goes on your website, logo and page titles. Often it's your legal name without LLC or Inc., or your DBA (\"doing business as\") name if you have one. Same as your legal name? Type it again here.",
+    sheetLast: true,
   },
 
   {
@@ -262,14 +277,24 @@ export const FILE_FIELD_LABEL =
 export const FIELDS_BEFORE_FILES = INTAKE_FIELDS.filter((f) => !f.afterFiles);
 export const FIELDS_AFTER_FILES = INTAKE_FIELDS.filter((f) => f.afterFiles);
 
-/** Column order in the sheet must match the on-screen order of the questions. */
-export const SHEET_COLUMN_FIELDS: IntakeField[] = [...FIELDS_BEFORE_FILES, ...FIELDS_AFTER_FILES];
+/** Every question in the order the page asks it. */
+export const ON_SCREEN_FIELDS: IntakeField[] = [...FIELDS_BEFORE_FILES, ...FIELDS_AFTER_FILES];
+
+/**
+ * The sheet's columns either side of the uploads column: the on-screen order,
+ * except that `sheetLast` questions go after everything else.
+ */
+export const SHEET_FIELDS_BEFORE_FILES = FIELDS_BEFORE_FILES.filter((f) => !f.sheetLast);
+export const SHEET_FIELDS_AFTER_FILES = [
+  ...FIELDS_AFTER_FILES.filter((f) => !f.sheetLast),
+  ...ON_SCREEN_FIELDS.filter((f) => f.sheetLast),
+];
 
 export const SHEET_HEADERS = [
   "Timestamp",
-  ...FIELDS_BEFORE_FILES.map((f) => f.label),
+  ...SHEET_FIELDS_BEFORE_FILES.map((f) => f.label),
   FILE_FIELD_LABEL,
-  ...FIELDS_AFTER_FILES.map((f) => f.label),
+  ...SHEET_FIELDS_AFTER_FILES.map((f) => f.label),
 ];
 
 export const DNS_ACCESS_EMAIL = "alex@leadgenisys.com";

@@ -1,4 +1,4 @@
-import { FIELDS_AFTER_FILES, FIELDS_BEFORE_FILES, SHEET_HEADERS } from "./intake-fields";
+import { SHEET_FIELDS_AFTER_FILES, SHEET_FIELDS_BEFORE_FILES, SHEET_HEADERS } from "./intake-fields";
 import { buildIntakeWebhookPayload, sendIntakeWebhooks } from "./intake-webhook.server";
 import type { IntakePurchaseContext } from "./purchase-context.server";
 import { onboardToSlack } from "./slack.server";
@@ -80,9 +80,9 @@ export async function recordIntakeSubmission({ answers, filePaths, purchaseConte
   const payload = buildIntakeWebhookPayload(answers, fileUrls, submittedAt, purchaseContext);
   const row = [
     submittedAt,
-    ...FIELDS_BEFORE_FILES.map((field) => answers[field.id] ?? ""),
+    ...SHEET_FIELDS_BEFORE_FILES.map((field) => answers[field.id] ?? ""),
     fileUrls.join("\n"),
-    ...FIELDS_AFTER_FILES.map((field) => answers[field.id] ?? ""),
+    ...SHEET_FIELDS_AFTER_FILES.map((field) => answers[field.id] ?? ""),
   ];
   await sheetsFetch(
     `/values/${SHEET_NAME}!A1:AZ1:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`,

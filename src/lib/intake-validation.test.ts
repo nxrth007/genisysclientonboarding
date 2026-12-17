@@ -8,7 +8,7 @@ import {
   SOLE_PROPRIETORSHIP,
 } from "./answer-checks";
 import { buildIntakeWebhookPayload } from "./intake-webhook.server";
-import { INTAKE_FIELDS, SHEET_HEADERS } from "./intake-fields";
+import { INTAKE_FIELDS, ON_SCREEN_FIELDS, SHEET_HEADERS } from "./intake-fields";
 import { intakeSchema } from "./intake-validation";
 
 /** A complete, correct set of answers. */
@@ -23,6 +23,7 @@ function baseAnswers() {
     ein: "12-3456789",
     fullName: "Maria Lopez",
     businessName: "Lopez Home Services LLC",
+    dbaName: "Lopez Roofing",
     businessContact: "(512) 555-0123",
     businessAddress: "123 Main St, Austin, TX 78701",
     customerPhone: "(512) 555-0188",
@@ -90,9 +91,57 @@ describe("A complete form", () => {
   });
 
   it("keeps the questions' wording, which is the Google Sheet's header row", () => {
-    assert.equal(SHEET_HEADERS.length, 27);
+    assert.equal(SHEET_HEADERS.length, 28);
+    assert.equal(SHEET_HEADERS[3], "Legal Business Name");
     assert.equal(SHEET_HEADERS[4], "Business Contact Information");
     assert.equal(SHEET_HEADERS[10], "What cities do you service?");
+    assert.equal(SHEET_HEADERS[26], "Review sites you're listed on — paste the full links");
+  });
+
+  it("asks the website name right under the legal name, but stores it in the sheet's last column", () => {
+    const ids = ON_SCREEN_FIELDS.map((field) => field.id);
+    assert.equal(ids.indexOf("dbaName"), ids.indexOf("businessName") + 1);
+    assert.equal(SHEET_HEADERS[SHEET_HEADERS.length - 1], "Business Name for Your Website (DBA)");
+    assert.equal(SHEET_HEADERS.filter((h) => h === "Business Name for Your Website (DBA)").length, 1);
+  });
+});
+
+describe("Business Name for Your Website (DBA)", () => {
+  it("accepts a name, the same as the legal one or not", () => {
+    for (const name of ["Lopez Roofing", "Lopez Home Services LLC", "1 Stop Roofing", "24/7 Plumbing & Drain"]) {
+      assert.ok(!issueOn("dbaName", { dbaName: name }), name);
+    }
+  });
+
+  it("is required, and refuses a non-answer or \"same as above\"", () => {
+    for (const name of ["", "N/A", "None", "Don't know", "idk", "Same", "same as above", "Same as legal name.", "ditto"]) {
+      assert.ok(issueOn("dbaName", { dbaName: name }), name);
+    }
+    assert.match(messageOn("dbaName", { dbaName: "Same as above" }), /Type the name itself/);
+    assert.match(messageOn("dbaName", { dbaName: "" }), /type that name here again/);
+    for (const name of ["Same Day Plumbing", "Sameday Roofing"]) {
+      assert.ok(!issueOn("dbaName", { dbaName: name }), name);
+    }
+  });
+
+  it("refuses an address, phone number, email or website", () => {
+    for (const name of ["17434 Copeland ln", "512-555-0123", "maria@example.com", "lopezroofing.com"]) {
+      assert.ok(issueOn("dbaName", { dbaName: name }), name);
+    }
+  });
+
+  it("warns a sole proprietor about LLC or Inc, without blocking", () => {
+    const dba = INTAKE_FIELDS.find((field) => field.id === "dbaName")!;
+    const sole = { ...baseAnswers(), ein: SOLE_PROPRIETORSHIP, businessName: "Maria Lopez" };
+    assert.match(checkAnswer(dba, { ...sole, dbaName: "Lopez Roofing LLC" }).warning ?? "", /LLC or Inc/);
+    assert.equal(checkAnswer(dba, { ...sole, dbaName: "Lopez Roofing" }).warning, undefined);
+    assert.equal(intakeSchema.safeParse(inputWith({ ein: "sole prop", dbaName: "Lopez Roofing LLC" })).success, true);
+  });
+
+  it("goes to the Hub as answers.dbaName, with its label", () => {
+    const payload = buildIntakeWebhookPayload({ ...baseAnswers() }, [], "2026-12-17T00:00:00.000Z");
+    assert.equal(payload.answers["dbaName"], "Lopez Roofing");
+    assert.equal(payload.labels["Business Name for Your Website (DBA)"], "Lopez Roofing");
   });
 });
 
