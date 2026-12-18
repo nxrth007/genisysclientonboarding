@@ -350,7 +350,7 @@ export default function IntakeForm({ sessionId }: { sessionId: string }) {
           <p className="mt-1 text-sm text-muted-foreground">{field.note}</p>
         ) : null}
         {field.alert ? (
-          <p className="mt-1 text-sm text-destructive">{field.alert}</p>
+          <p className="mt-1 text-sm text-orange-600 dark:text-orange-400">{field.alert}</p>
         ) : null}
 
         {field.type === "textarea" ? (
