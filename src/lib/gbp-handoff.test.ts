@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { gbpSetupLink } from "./gbp-handoff";
+import { gbpSetupLink, isConnectLink } from "./gbp-handoff";
 
 const HOOK = "https://genisys-hub.onrender.com/api/webhooks/client-onboarding";
 const LINK = "https://genisys-hub.onrender.com/gbp-setup/Ab3_dE-fGh1jKl2mNo3pQr4s";
@@ -10,6 +10,14 @@ describe("gbpSetupLink", () => {
   it("accepts the Hub's setup page link from the Hub's own reply", () => {
     assert.equal(gbpSetupLink(LINK, HOOK), LINK);
     assert.equal(gbpSetupLink(LINK), LINK);
+  });
+
+  it("accepts the page where they connect the profile they have", () => {
+    assert.equal(gbpSetupLink(`${LINK}/connect`, HOOK), `${LINK}/connect`);
+    assert.equal(isConnectLink(`${LINK}/connect`), true);
+    assert.equal(isConnectLink(LINK), false);
+    assert.equal(gbpSetupLink(`${LINK}/connect/x`, HOOK), null);
+    assert.equal(gbpSetupLink(`${LINK}/other`, HOOK), null);
   });
 
   it("refuses anything that isn't a setup page on the webhook's host", () => {

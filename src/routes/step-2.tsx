@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import OnboardingHeader from "@/components/OnboardingHeader";
 import { Button } from "@/components/ui/button";
-import { GBP_SETUP_STORAGE_KEY, gbpSetupLink } from "@/lib/gbp-handoff";
+import { GBP_SETUP_STORAGE_KEY, gbpSetupLink, isConnectLink } from "@/lib/gbp-handoff";
 
 export const Route = createFileRoute("/step-2")({
   head: () => ({
@@ -55,6 +55,7 @@ function useGbpSetupLink() {
 
 function Step2() {
   const gbpLink = useGbpSetupLink();
+  const connect = !!gbpLink && isConnectLink(gbpLink);
   return (
     <div className="flex min-h-screen flex-col gradient-hero">
       <OnboardingHeader />
@@ -68,14 +69,17 @@ function Step2() {
 
         {gbpLink ? (
           <section className="mx-auto mt-10 max-w-xl rounded-xl border bg-card p-6 text-left">
-            <h2 className="text-lg font-medium text-ink">Next: get your business on Google</h2>
+            <h2 className="text-lg font-medium text-ink">
+              {connect ? "Next: connect your Google profile" : "Next: get your business on Google"}
+            </h2>
             <p className="mt-2 text-sm font-normal text-muted-foreground">
-              You told us you don't have a Google Business Profile yet. It's how customers find you on Google Maps.
-              We've made you a step-by-step page with your details from this form, ready to copy in.
+              {connect
+                ? "Sign in with Google once and we'll keep your Business Profile up to date: your website, services, towns, job photos and a weekly update."
+                : "You told us you don't have a Google Business Profile yet. It's how customers find you on Google Maps. We've made you a step-by-step page with your details from this form, ready to copy in."}
             </p>
             <Button asChild variant="brand" size="lg" className="mt-5 w-full sm:w-auto">
               <a href={gbpLink} target="_blank" rel="noopener noreferrer">
-                Set up my Google profile
+                {connect ? "Connect Google" : "Set up my Google profile"}
                 <ArrowRight />
               </a>
             </Button>
