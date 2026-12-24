@@ -576,7 +576,7 @@ export default function IntakeForm({ sessionId }: { sessionId: string }) {
           <Button type="button" variant="link" className="px-0" onClick={async () => { await supabase.auth.signOut(); setVerifiedEmail(""); }}>Not you? Use a different email</Button>
         </> : <>
           <label htmlFor="account-email" className="block text-base font-normal text-ink">{sessionId ? "Sign in to finish" : "Enter the email you signed up with"}</label>
-          <p className="text-sm text-muted-foreground">The email from your free-trial sign-up. No password, nothing to purchase again.</p>
+          <p className="text-sm text-muted-foreground">The email from your sign-up. No password, nothing to purchase again.</p>
           <div className="flex flex-wrap gap-2">
             <input id="account-email" type="email" autoComplete="email" value={accountEmail} onChange={(event) => setAccountEmail(event.target.value)} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring sm:max-w-sm" />
             <Button type="button" variant="outline" disabled={sendingLink || confirming} onClick={() => { void continueWithEmail(); }}>{confirming || sendingLink ? "Checking…" : "Continue"}</Button>

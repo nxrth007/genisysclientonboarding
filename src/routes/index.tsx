@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import OnboardingHeader from "@/components/OnboardingHeader";
 import IntakeForm from "@/components/IntakeForm";
@@ -27,6 +28,10 @@ export const Route = createFileRoute("/")({
 
 function Step1() {
   const { session_id } = Route.useSearch();
+  // The Meta Pixel takes the id out of the address bar a moment after the page opens (src/lib/meta-pixel.ts),
+  // and the router notices. Keep the id the page opened with, or the sign-up is never finished being confirmed.
+  const [sessionId, setSessionId] = useState(session_id ?? "");
+  if (session_id && session_id !== sessionId) setSessionId(session_id);
   return (
     <div className="flex min-h-screen flex-col gradient-hero">
       <OnboardingHeader current={1} />
@@ -42,7 +47,7 @@ function Step1() {
           </p>
         </div>
 
-        <IntakeForm sessionId={session_id ?? ""} />
+        <IntakeForm sessionId={sessionId} />
       </main>
     </div>
   );

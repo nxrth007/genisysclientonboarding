@@ -28,8 +28,8 @@ export async function updateMetaPixel(): Promise<void> {
     window.fbq?.("consent", "revoke");
     return;
   }
-  // Do not load on auth callbacks or non-intake pages. Router state retains the
-  // checkout session for secure verification; only the displayed URL is cleaned.
+  // Do not load on auth callbacks or non-intake pages. The form keeps the
+  // checkout session it opened with (src/routes/index.tsx); only the displayed URL is cleaned.
   if (!["/", "/step-2"].includes(window.location.pathname)) return;
   const currentUrl = new URL(window.location.href);
   if (currentUrl.hash || [...currentUrl.searchParams.keys()].some((key) => key !== "session_id")) return;
