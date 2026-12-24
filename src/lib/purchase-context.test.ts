@@ -46,13 +46,13 @@ describe("Policy text", () => {
     assert.equal(POLICIES.terms.version, "2026-08-06");
     for (const text of [REFUND_POLICY_TEXT, CANCELLATION_POLICY_TEXT, RECURRING_BILLING_TEXT]) {
       assert.match(text, /^DRAFT — pending legal review/);
-      assert.match(text, /Version: 2026-11-19/);
+      assert.match(text, /Version: 2026-12-24/);
     }
-    assert.match(BILLING_SUMMARY, /\$0 due today/);
-    assert.match(BILLING_SUMMARY, /30-day free trial/);
+    assert.match(BILLING_SUMMARY, /\$1 due today/);
+    assert.match(BILLING_SUMMARY, /30-day trial/);
     assert.match(BILLING_SUMMARY, /\$297 per month/);
     assert.match(RECURRING_BILLING_TEXT, /\$297 per month/);
-    assert.match(REFUND_POLICY_TEXT, /Cancel within 30 days and you pay nothing/);
+    assert.match(REFUND_POLICY_TEXT, /Cancel within 30 days and you pay nothing more/);
     assert.match(CANCELLATION_POLICY_TEXT, /30 days written notice/);
   });
 });

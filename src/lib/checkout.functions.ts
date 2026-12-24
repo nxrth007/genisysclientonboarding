@@ -11,7 +11,7 @@ const claimInput = z.union([
   z.object({ email: z.string().trim().toLowerCase().email().max(254) }),
 ]);
 
-export const NO_TRIAL_FOR_EMAIL = "We couldn't find a free trial under that email. Use the email from your sign-up, or contact the Lead Genisys team.";
+export const NO_TRIAL_FOR_EMAIL = "We couldn't find a trial under that email. Use the email from your sign-up, or contact the Lead Genisys team.";
 
 /**
  * The client's way in, with no email to open: the checkout id from their

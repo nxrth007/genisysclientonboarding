@@ -9,17 +9,16 @@
  * document and from the signup checkout's own price lines. They need the
  * owner's legal review before they are treated as final.
  *
- * The price line matches the signup checkout: $0 today, 30-day free trial,
- * then $297/month (freesysystems TrialCheckoutSection and stripe-config.ts,
- * TRIAL_DAYS = 30, TRIAL_PRICE_ID commented "$297/mo"). This file does not
- * add a different price.
+ * The price line matches the signup checkout: $1 today for a 30-day trial since
+ * 2026-12-24 ($0 for people who signed up before that), then $297/month
+ * (freesysystems src/lib/offer.ts). This file does not add a different price.
  */
 
-/** Signup checkout: "Due today $0.00" and "Then $297/mo after your 30-day trial". */
-export const BILLING_SUMMARY = "$0 due today on the 30-day free trial, then $297 per month.";
+/** Signup checkout: "$1 today for 30 days · then $297/mo". */
+export const BILLING_SUMMARY = "$1 due today for the 30-day trial ($0 if you signed up before December 24, 2026), then $297 per month.";
 
 export const PUBLISHED_TERMS_VERSION = "2026-08-06";
-export const DRAFT_POLICY_VERSION = "2026-11-19";
+export const DRAFT_POLICY_VERSION = "2026-12-24";
 
 const DRAFT_BANNER =
   "DRAFT — pending legal review by the owner of Lead Genisys. This is not counsel-approved policy text.";
@@ -157,11 +156,11 @@ export const TERMS_TEXT = [
 
 export const REFUND_POLICY_TEXT = [
   DRAFT_BANNER,
-  "Version: 2026-11-19",
+  "Version: 2026-12-24",
   "",
   "This draft repeats the refund terms Lead Genisys already publishes. It does not add a new price.",
   "",
-  'Trial. A new signup is a 30-day free trial. $0 is due today. Cancel within 30 days and you pay nothing. That is the line on the Lead Genisys signup checkout ("Cancel within 30 days, pay nothing" and "Due today $0.00").',
+  'Trial. A new signup is a 30-day trial. $1 is due today ($0 if you signed up before December 24, 2026). Cancel within 30 days and you pay nothing more. That is the line on the Lead Genisys signup checkout ("Cancel within 30 days, pay nothing more" and "Due today $1.00").',
   "",
   "After a charge, the Terms of Service last updated August 6, 2026, section 10, state:",
   "- Setup and creative work are non-refundable once work has commenced.",
@@ -173,18 +172,18 @@ export const REFUND_POLICY_TEXT = [
 
 export const CANCELLATION_POLICY_TEXT = [
   DRAFT_BANNER,
-  "Version: 2026-11-19",
+  "Version: 2026-12-24",
   "",
   "This draft repeats the cancellation terms Lead Genisys already publishes. It does not add a new price.",
   "",
-  "Trial. Cancel within 30 days of signup and you pay nothing. That is the line on the Lead Genisys signup checkout.",
+  "Trial. Cancel within 30 days of signup and you pay nothing more. That is the line on the Lead Genisys signup checkout.",
   "",
   "After the trial, the Terms of Service last updated August 6, 2026, section 10, state: Either party may cancel services with 30 days written notice. Cancellation requests should be sent to ethan@leadgenisys.com. Upon cancellation, hosting, AI follow-up, and review automation are discontinued at the end of the current billing period.",
 ].join("\n");
 
 export const RECURRING_BILLING_TEXT = [
   DRAFT_BANNER,
-  "Version: 2026-11-19",
+  "Version: 2026-12-24",
   "",
   "This draft repeats the billing schedule Lead Genisys already shows at signup. It does not add a new price.",
   "",

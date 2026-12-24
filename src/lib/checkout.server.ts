@@ -1,14 +1,14 @@
 import { checkoutSessionSchema, NOT_CONFIRMED, parseVerifiedCheckout, assertCheckoutOwner, type VerifiedCheckout } from "./checkout-validation";
 
 /**
- * Who confirms that a sign-up is real (a completed Stripe checkout with a
- * trialing or active subscription), asked in this order:
+ * Who confirms that a sign-up is real (a completed Stripe checkout or a paid
+ * Whop checkout, with a trialing or active subscription), asked in this order:
  *
  *  1. The Hub (genisys-hub.onrender.com, /api/public/checkout-verify): its Vault
- *     holds a restricted Stripe key, and the same password as HUB_VERIFICATION_KEY
+ *     holds a restricted Stripe key and the Whop key, and the same password as HUB_VERIFICATION_KEY
  *     here. It can also answer for an email alone, for a client who lost the link.
  *  2. The signup site's own verify-checkout-session function (ONBOARDING_VERIFICATION_KEY),
- *     for checkout ids only.
+ *     for Stripe checkout ids only: it knows nothing about Whop payments.
  *
  * A verifier that is unreachable, broken or not set up here is skipped for the
  * next, so onboarding keeps working while either is down. A verifier that
@@ -24,7 +24,7 @@ type Verifier = { name: string; url: string; keyEnv: string };
 
 function verifiersFor(q: Question): Verifier[] {
   const list: Verifier[] = [{ name: "hub", url: `${HUB_URL}/api/public/checkout-verify`, keyEnv: "HUB_VERIFICATION_KEY" }];
-  if ("sessionId" in q) list.push({ name: "signup", url: SIGNUP_VERIFY_URL, keyEnv: "ONBOARDING_VERIFICATION_KEY" });
+  if ("sessionId" in q && q.sessionId.startsWith("cs_")) list.push({ name: "signup", url: SIGNUP_VERIFY_URL, keyEnv: "ONBOARDING_VERIFICATION_KEY" });
   return list;
 }
 
@@ -90,7 +90,7 @@ export async function verifyCheckout(sessionId: string, fetcher: typeof fetch = 
   return ask({ sessionId: id }, fetcher, trail);
 }
 
-/** Confirms a client by the email they proved they own (no link): the Hub asks Stripe for a trialing or active subscription. */
+/** Confirms a client by the email they proved they own (no link): the Hub asks Stripe and Whop for a trialing or active subscription. */
 export async function verifyEmail(email: string, fetcher: typeof fetch = fetch, trail?: string[]): Promise<VerifiedCheckout> {
   const clean = email.trim().toLowerCase();
   if (!clean || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) throw new Error(NOT_CONFIRMED);

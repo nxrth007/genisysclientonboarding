@@ -35,8 +35,8 @@ describe("Checkout safeguards", () => {
     }
   });
   it("rejects a missing or malformed session ID, takes test and live ones", () => {
-    for (const value of ["", "invalid", "cs_test_", "cs_live_abc/../x", "sub_123"]) assert.equal(checkoutSessionSchema.safeParse(value).success, false, value);
-    for (const value of ["cs_test_SandboxExample", "cs_live_a1B2c3D4e5"]) assert.equal(checkoutSessionSchema.safeParse(value).success, true, value);
+    for (const value of ["", "invalid", "cs_test_", "cs_live_abc/../x", "sub_123", "pay_", "pay_abc/../x12345", "plan_abc123456"]) assert.equal(checkoutSessionSchema.safeParse(value).success, false, value);
+    for (const value of ["cs_test_SandboxExample", "cs_live_a1B2c3D4e5", "pay_a1B2c3D4e5F6g7"]) assert.equal(checkoutSessionSchema.safeParse(value).success, true, value);
   });
   it("asks the Hub first, with the Hub's password and the session id", async () => {
     const { fetcher, asked } = answering({
@@ -66,6 +66,13 @@ describe("Checkout safeguards", () => {
       await verifyCheckout("cs_live_Example", fetcher);
       assert.deepEqual(asked, ["signup"], "a Hub with no password here isn't contacted");
     } finally { process.env["HUB_VERIFICATION_KEY"] = "hub-test-key"; }
+  });
+  it("asks only the Hub about a Whop payment: the signup site's verifier knows Stripe alone", async () => {
+    const ok = answering({ [HUB]: () => Response.json(verified) });
+    assert.equal((await verifyCheckout("pay_a1B2c3D4e5F6g7", ok.fetcher)).email, "customer@example.com");
+    const down = answering({ [HUB]: () => Response.json({ error: "private" }, { status: 503 }), [SIGNUP]: () => Response.json({ valid: false }, { status: 403 }) });
+    await assert.rejects(verifyCheckout("pay_a1B2c3D4e5F6g7", down.fetcher), /temporarily unavailable/, "a Hub that can't answer is not a no");
+    assert.deepEqual(down.asked, ["hub"]);
   });
   it("a wrong password is not an answer either: the next verifier is asked, and nothing from the provider leaks", async () => {
     const { fetcher, asked } = answering({ [HUB]: () => Response.json({ error: "private-provider-detail" }, { status: 401 }), [SIGNUP]: () => Response.json({ error: "private-provider-detail" }, { status: 401 }) });

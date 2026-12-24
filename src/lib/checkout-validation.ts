@@ -3,9 +3,11 @@ import { z } from "zod";
 /**
  * Stripe Checkout Session ids, test and live. The signup at leadgenisys.com
  * went live on 2026-11-16, so real clients arrive with cs_live_ ids; test ids
- * still work for rehearsals.
+ * still work for rehearsals. Since 2026-12-24 the signup can sell on Whop too,
+ * and those clients arrive with the id of their Whop payment (pay_), which the
+ * Hub confirms with Whop.
  */
-export const checkoutSessionSchema = z.string().regex(/^cs_(test|live)_[A-Za-z0-9]+$/).max(300);
+export const checkoutSessionSchema = z.string().regex(/^(cs_(test|live)_[A-Za-z0-9]+|pay_[A-Za-z0-9]{6,64})$/).max(300);
 
 /** What a verifier (the Hub, or the signup site's own function) says about a confirmed sign-up. */
 const verificationSchema = z.object({
