@@ -35,8 +35,8 @@ describe("Checkout safeguards", () => {
     }
   });
   it("rejects a missing or malformed session ID, takes test and live ones", () => {
-    for (const value of ["", "invalid", "cs_test_", "cs_live_abc/../x", "sub_123", "pay_", "pay_abc/../x12345", "plan_abc123456"]) assert.equal(checkoutSessionSchema.safeParse(value).success, false, value);
-    for (const value of ["cs_test_SandboxExample", "cs_live_a1B2c3D4e5", "pay_a1B2c3D4e5F6g7"]) assert.equal(checkoutSessionSchema.safeParse(value).success, true, value);
+    for (const value of ["", "invalid", "cs_test_", "cs_live_abc/../x", "sub_123", "pay_", "pay_abc/../x12345", "order_", "order_abc/../x123", "plan_abc123456"]) assert.equal(checkoutSessionSchema.safeParse(value).success, false, value);
+    for (const value of ["cs_test_SandboxExample", "cs_live_a1B2c3D4e5", "pay_a1B2c3D4e5F6g7", "order_eeb71cbe959d"]) assert.equal(checkoutSessionSchema.safeParse(value).success, true, value);
   });
   it("asks the Hub first, with the Hub's password and the session id", async () => {
     const { fetcher, asked } = answering({
