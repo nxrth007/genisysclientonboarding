@@ -35,8 +35,8 @@ describe("Checkout safeguards", () => {
     }
   });
   it("rejects a missing or malformed session ID, takes test and live ones", () => {
-    for (const value of ["", "invalid", "cs_test_", "cs_live_abc/../x", "sub_123", "pay_", "pay_abc/../x12345", "order_", "order_abc/../x123", "plan_abc123456"]) assert.equal(checkoutSessionSchema.safeParse(value).success, false, value);
-    for (const value of ["cs_test_SandboxExample", "cs_live_a1B2c3D4e5", "pay_a1B2c3D4e5F6g7", "order_eeb71cbe959d"]) assert.equal(checkoutSessionSchema.safeParse(value).success, true, value);
+    for (const value of ["", "invalid", "cs_test_", "cs_live_abc/../x", "sub_123", "pay_", "pay_abc/../x12345", "order_", "order_abc/../x123", "signup_", "signup_abc/../x123", "plan_abc123456"]) assert.equal(checkoutSessionSchema.safeParse(value).success, false, value);
+    for (const value of ["cs_test_SandboxExample", "cs_live_a1B2c3D4e5", "pay_a1B2c3D4e5F6g7", "order_eeb71cbe959d", "signup_f1a394e7-5c99-45ab-890f-7df7116c00ab"]) assert.equal(checkoutSessionSchema.safeParse(value).success, true, value);
   });
   it("asks the Hub first, with the Hub's password and the session id", async () => {
     const { fetcher, asked } = answering({
@@ -67,7 +67,10 @@ describe("Checkout safeguards", () => {
       assert.deepEqual(asked, ["signup"], "a Hub with no password here isn't contacted");
     } finally { process.env["HUB_VERIFICATION_KEY"] = "hub-test-key"; }
   });
-  it("asks only the Hub about a Whop payment: the signup site's verifier knows Stripe alone", async () => {
+  it("asks only the Hub about a Whop sign-up: the signup site's verifier knows Stripe alone", async () => {
+    const trial = answering({ [HUB]: () => Response.json(verified) });
+    assert.equal((await verifyCheckout("signup_f1a394e7-5c99-45ab-890f-7df7116c00ab", trial.fetcher)).email, "customer@example.com");
+    assert.deepEqual(trial.asked, ["hub"]);
     const ok = answering({ [HUB]: () => Response.json(verified) });
     assert.equal((await verifyCheckout("pay_a1B2c3D4e5F6g7", ok.fetcher)).email, "customer@example.com");
     const down = answering({ [HUB]: () => Response.json({ error: "private" }, { status: 503 }), [SIGNUP]: () => Response.json({ valid: false }, { status: 403 }) });
