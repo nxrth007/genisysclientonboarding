@@ -1,6 +1,6 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { checkoutSessionSchema, parseVerifiedCheckout, assertCheckoutOwner, bindCheckoutEmail } from "./checkout-validation";
+import { checkoutSessionSchema, parseVerifiedCheckout, assertCheckoutOwner, bindCheckoutEmail, PREPAID_CARD, PrepaidCardError, WHOP_BILLING_URL } from "./checkout-validation";
 import { configuredVerifiers, verifyCheckout, verifyEmail } from "./checkout.server";
 
 const verified = { valid: true, email: "customer@example.com", livemode: true, subscription_status: "trialing" };
@@ -89,6 +89,18 @@ describe("Checkout safeguards", () => {
     const second = answering({ [HUB]: () => Response.json({ valid: false }, { status: 403 }), [SIGNUP]: () => Response.json(verified) });
     assert.equal((await verifyCheckout("cs_live_Example", second.fetcher)).email, "customer@example.com");
     await assert.rejects(verifyCheckout("cs_test_InvalidExample", answering({ [HUB]: () => Response.json({ valid: false }, { status: 404 }), [SIGNUP]: () => Response.json({ valid: false }, { status: 404 }) }).fetcher), /We couldn't confirm this checkout/);
+  });
+  it("a free trial on a prepaid card is its own answer, by link and by email, and nobody else is asked", async () => {
+    const prepaid = (manage_url?: unknown) => answering({ [HUB]: () => Response.json({ valid: false, reason: "prepaid_card", manage_url }, { status: 403 }), [SIGNUP]: () => Response.json(verified) });
+    const own = "https://whop.com/billing/manage/mber_1/";
+    const trail: string[] = [];
+    const link = prepaid(own);
+    await assert.rejects(verifyCheckout("signup_f1a394e7-5c99-45ab-890f-7df7116c00ab", link.fetcher, trail), (error: unknown) => error instanceof PrepaidCardError && error.message === PREPAID_CARD && error.manageUrl === own);
+    assert.deepEqual([link.asked, trail], [["hub"], ["hub:prepaid-card"]]);
+    await assert.rejects(verifyEmail("customer@example.com", prepaid(own).fetcher), PrepaidCardError);
+    for (const bad of [undefined, "javascript:alert(1)", "https://whop.com.evil.example/x", "https://evil.example/"]) {
+      await assert.rejects(verifyCheckout("signup_f1a394e7-5c99-45ab-890f-7df7116c00ab", prepaid(bad).fetcher), (error: unknown) => error instanceof PrepaidCardError && error.manageUrl === WHOP_BILLING_URL);
+    }
   });
   it("says which verifiers this server can ask, by name only", () => {
     assert.deepEqual(configuredVerifiers(), ["hub", "signup"]);

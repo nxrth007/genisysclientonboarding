@@ -23,6 +23,21 @@ export type VerifiedCheckout = z.infer<typeof verificationSchema>;
 
 export const NOT_CONFIRMED = "We couldn't confirm this checkout. Please contact the Lead Genisys team; you don't need to purchase again.";
 
+/** A free trial on a prepaid card: the Hub wants a regular card before they onboard. */
+export const PREPAID_CARD = "The card on your sign-up is prepaid, and we can't start a free trial on a prepaid card. Please switch to a regular credit or debit card on Whop, then come back here.";
+/** Where someone signed in to Whop finds their memberships and cards. */
+export const WHOP_BILLING_URL = "https://whop.com/@me/settings/orders/";
+
+export class PrepaidCardError extends Error {
+  /** Their own billing page on Whop. */
+  readonly manageUrl: string;
+  constructor(manageUrl?: unknown) {
+    super(PREPAID_CARD);
+    this.name = "PrepaidCardError";
+    this.manageUrl = typeof manageUrl === "string" && /^https:\/\/whop\.com\/[^\s"'<>]*$/.test(manageUrl) ? manageUrl : WHOP_BILLING_URL;
+  }
+}
+
 export function parseVerifiedCheckout(value: unknown): VerifiedCheckout {
   const parsed = verificationSchema.safeParse(value);
   if (!parsed.success) throw new Error(NOT_CONFIRMED);

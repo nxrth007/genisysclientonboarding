@@ -1,4 +1,4 @@
-import { checkoutSessionSchema, NOT_CONFIRMED, parseVerifiedCheckout, assertCheckoutOwner, type VerifiedCheckout } from "./checkout-validation";
+import { checkoutSessionSchema, NOT_CONFIRMED, PrepaidCardError, parseVerifiedCheckout, assertCheckoutOwner, type VerifiedCheckout } from "./checkout-validation";
 
 /**
  * Who confirms that a sign-up is real (a completed Stripe checkout or a paid
@@ -12,7 +12,8 @@ import { checkoutSessionSchema, NOT_CONFIRMED, parseVerifiedCheckout, assertChec
  *
  * A verifier that is unreachable, broken or not set up here is skipped for the
  * next, so onboarding keeps working while either is down. A verifier that
- * answers "no" is believed only when no other verifier says "yes".
+ * answers "no" is believed only when no other verifier says "yes". One answer ends it there: the Hub
+ * found the free trial, and its card is prepaid (PrepaidCardError).
  */
 const HUB_URL = (process.env["HUB_URL"] || "https://genisys-hub.onrender.com").replace(/\/+$/, "");
 const SIGNUP_VERIFY_URL = "https://qlviirvjbiopltrqucej.supabase.co/functions/v1/verify-checkout-session";
@@ -60,7 +61,8 @@ async function ask(q: Question, fetcher: typeof fetch, trail: string[] = []): Pr
         body: JSON.stringify("sessionId" in q ? { session_id: q.sessionId } : { email: q.email }),
         // The published server runs on Cloudflare, whose fetch refuses the `cache` option and
         // `redirect: "error"` outright; with "manual" a redirect comes back as a 3xx, which is no answer.
-        signal: AbortSignal.timeout(10000),
+        // The Hub may wait a few seconds for Whop to show the sign-up and its card.
+        signal: AbortSignal.timeout(15000),
         redirect: "manual",
       });
     } catch (err) {
@@ -75,6 +77,13 @@ async function ask(q: Question, fetcher: typeof fetch, trail: string[] = []): Pr
       } catch {
         trail.push(`${v.name}:bad-answer`);
         continue; // an answer in a shape we don't trust counts as no answer
+      }
+    }
+    if (v.name === "hub" && response.status === 403) {
+      const said = await response.json().catch(() => null) as { reason?: unknown; manage_url?: unknown } | null;
+      if (said?.reason === "prepaid_card") {
+        trail.push("hub:prepaid-card");
+        throw new PrepaidCardError(said.manage_url);
       }
     }
     trail.push(`${v.name}:${response.status}`);

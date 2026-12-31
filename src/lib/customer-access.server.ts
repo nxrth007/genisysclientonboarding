@@ -1,4 +1,4 @@
-import { assertCheckoutOwner } from "./checkout-validation";
+import { assertCheckoutOwner, PrepaidCardError } from "./checkout-validation";
 import { verifyCheckout, verifyEmail } from "./checkout.server";
 import { matchesCustomerRecords, normalizeCustomerEmail, assertCustomerSubmissionAvailable } from "./customer-validation";
 
@@ -34,7 +34,10 @@ export async function authorizeCustomer(userId: string, sessionId: string, opts:
   if (ledgerError) throw new Error("We couldn't check your account. Please contact the Lead Genisys team.");
   if (previous?.length) return { email };
   // Stripe knows them as a trialing or active subscriber (the Hub asks; silently skipped when the Hub can't answer).
-  const subscriber = await verifyEmail(email).catch(() => null);
+  const subscriber = await verifyEmail(email).catch((error) => {
+    if (error instanceof PrepaidCardError) throw error; // found, and stopped: the tracker sheet below mustn't let them in
+    return null;
+  });
   if (subscriber && normalizeCustomerEmail(subscriber.email) === email) return { email };
   const key = process.env["LOVABLE_API_KEY"];
   const connectionKey = process.env["GOOGLE_SHEETS_API_KEY"];

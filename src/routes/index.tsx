@@ -32,22 +32,26 @@ function Step1() {
   // and the router notices. Keep the id the page opened with, or the sign-up is never finished being confirmed.
   const [sessionId, setSessionId] = useState(session_id ?? "");
   if (session_id && session_id !== sessionId) setSessionId(session_id);
+  // Held back for a different card: IntakeForm shows its own heading then.
+  const [prepaid, setPrepaid] = useState(false);
   return (
     <div className="flex min-h-screen flex-col gradient-hero">
       <OnboardingHeader current={1} />
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-12">
-        <div className="space-y-3 text-center">
-          <h1 className="text-3xl font-medium tracking-tight text-ink md:text-4xl">
-            Please fill out this client intake form
-          </h1>
-          <p className="mx-auto max-w-2xl text-lg font-normal text-muted-foreground">
-            This gives our team everything needed to build your campaigns. Complete every field, and
-            please don't rush through it — the detail you give us here is exactly what your campaigns
-            are built from.
-          </p>
-        </div>
+        {prepaid ? null : (
+          <div className="space-y-3 text-center">
+            <h1 className="text-3xl font-medium tracking-tight text-ink md:text-4xl">
+              Please fill out this client intake form
+            </h1>
+            <p className="mx-auto max-w-2xl text-lg font-normal text-muted-foreground">
+              This gives our team everything needed to build your campaigns. Complete every field, and
+              please don't rush through it — the detail you give us here is exactly what your campaigns
+              are built from.
+            </p>
+          </div>
+        )}
 
-        <IntakeForm sessionId={sessionId} />
+        <IntakeForm sessionId={sessionId} onPrepaid={setPrepaid} />
       </main>
     </div>
   );

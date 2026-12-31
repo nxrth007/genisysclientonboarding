@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { checkoutSessionSchema, NOT_CONFIRMED } from "./checkout-validation";
+import { checkoutSessionSchema, NOT_CONFIRMED, PrepaidCardError } from "./checkout-validation";
 import { configuredVerifiers, signInTokenFor, verifyCheckout, verifyEmail, verifyOwnedCheckout, assertUnusedCheckout } from "./checkout.server";
 import { assertCustomerUnused } from "./customer-access.server";
 
@@ -36,9 +36,11 @@ export const claimAccess = createServerFn({ method: "POST" })
       const tokenHash = await signInTokenFor(email);
       return { ok: true as const, email, tokenHash, via, trail };
     } catch (error) {
+      // `prepaidUrl`: their billing page on Whop, when all that's in the way is a prepaid card.
+      if (error instanceof PrepaidCardError) return { ok: false as const, message: error.message, prepaidUrl: error.manageUrl, via, trail };
       const raw = error instanceof Error ? error.message : NOT_CONFIRMED;
       const message = byEmail && raw === NOT_CONFIRMED ? NO_TRIAL_FOR_EMAIL : raw;
-      return { ok: false as const, message, via, trail };
+      return { ok: false as const, message, prepaidUrl: null, via, trail };
     }
   });
 

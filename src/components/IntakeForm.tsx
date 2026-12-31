@@ -7,6 +7,7 @@ import { ArrowBigDown, ArrowRight, ExternalLink, Info } from "lucide-react";
 import AddressAutocomplete from "@/components/AddressAutocomplete";
 import { FileUploads, useIntakeUploads } from "@/components/FileUploads";
 import PhoneInput from "@/components/PhoneInput";
+import PrepaidCardNotice from "@/components/PrepaidCardNotice";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -35,6 +36,7 @@ import { submitIntake } from "@/lib/intake.functions";
 import { GBP_SETUP_STORAGE_KEY, gbpSetupLink } from "@/lib/gbp-handoff";
 import { intakeSchema } from "@/lib/intake-validation";
 import { claimAccess } from "@/lib/checkout.functions";
+import { PREPAID_CARD, WHOP_BILLING_URL } from "@/lib/checkout-validation";
 import { getCustomerAccess, saveCustomerDraft } from "@/lib/customer.functions";
 import { cn } from "@/lib/utils";
 
@@ -59,7 +61,8 @@ function restoreAnswers(value: unknown): Record<string, string> {
   }));
 }
 
-export default function IntakeForm({ sessionId }: { sessionId: string }) {
+/** `onPrepaid`: whether the form is held back for a different card, so the page can drop its "fill out this form" heading. */
+export default function IntakeForm({ sessionId, onPrepaid }: { sessionId: string; onPrepaid?: (held: boolean) => void }) {
   const submit = useServerFn(submitIntake);
   const claim = useServerFn(claimAccess);
   const access = useServerFn(getCustomerAccess);
@@ -93,6 +96,12 @@ export default function IntakeForm({ sessionId }: { sessionId: string }) {
   const [checkoutVia, setCheckoutVia] = useState("");
   const [checkoutTrail, setCheckoutTrail] = useState("");
   const [draftReady, setDraftReady] = useState(false);
+  // Their sign-up is on a prepaid card: this page asks for another one instead of the form. What they typed is kept.
+  const [prepaidUrl, setPrepaidUrl] = useState("");
+  const [prepaidEmail, setPrepaidEmail] = useState("");
+  const [checkingCard, setCheckingCard] = useState(false);
+  const [cardMessage, setCardMessage] = useState("");
+  useEffect(() => { onPrepaid?.(!!prepaidUrl); }, [onPrepaid, prepaidUrl]);
   const edited = useRef(false);
   const draftKey = `lead-genisys-intake:${sessionId || "returning"}`;
 
@@ -126,6 +135,7 @@ export default function IntakeForm({ sessionId }: { sessionId: string }) {
       if (!active) return;
       setCheckoutVia(result.via.join(","));
       setCheckoutTrail(result.trail.join(","));
+      if (!result.ok && result.prepaidUrl) { setPrepaidUrl(result.prepaidUrl); setCheckoutMessage(""); return; }
       if (!result.ok) { setCheckoutMessage(`${result.message} You can still fill out the form; enter the email you signed up with at the bottom.`); return; }
       if (data.user?.email?.toLowerCase() === result.email) { setCheckoutMessage(""); return; } // already signed in as this client
       if (data.user) await supabase.auth.signOut(); // someone else was signed in on this device (an earlier test, a colleague)
@@ -157,7 +167,8 @@ export default function IntakeForm({ sessionId }: { sessionId: string }) {
           setAnswers((prev) => ({ ...prev, leadEmail: prev["leadEmail"] || result.email }));
         }
       } catch (error) {
-        if (active) { setVerifiedEmail(""); setIdentityMessage(error instanceof Error ? error.message : "We couldn't confirm your account. Please contact our team."); }
+        if (active && error instanceof Error && error.message === PREPAID_CARD) { setVerifiedEmail(""); setPrepaidUrl((url) => url || WHOP_BILLING_URL); setPrepaidEmail(data.user.email ?? ""); }
+        else if (active) { setVerifiedEmail(""); setIdentityMessage(error instanceof Error ? error.message : "We couldn't confirm your account. Please contact our team."); }
       } finally { if (active) setConfirming(false); }
     }
     void restoreIdentity();
@@ -208,11 +219,36 @@ export default function IntakeForm({ sessionId }: { sessionId: string }) {
       const result = await claim({ data: { email } });
       setCheckoutVia(result.via.join(","));
       setCheckoutTrail(result.trail.join(","));
+      if (!result.ok && result.prepaidUrl) { setPrepaidUrl(result.prepaidUrl); setPrepaidEmail(email); return; }
       if (!result.ok) { setIdentityMessage(result.message); return; }
       const { error } = await supabase.auth.verifyOtp({ token_hash: result.tokenHash, type: "magiclink" });
       setIdentityMessage(error ? "We found your trial but couldn't sign you in. Try \"Email me a sign-in link\" below." : "");
     } catch { setIdentityMessage("We couldn't check that email right now. Try again in a moment or contact our team."); }
     finally { setSendingLink(false); }
+  }
+
+  /** They say they've changed the card: ask again, and carry on where they were if it's a regular one. */
+  async function checkCardAgain() {
+    setCheckingCard(true);
+    setCardMessage("");
+    try {
+      const result = await claim({ data: sessionId ? { sessionId } : { email: prepaidEmail || accountEmail.trim() } });
+      setCheckoutVia(result.via.join(","));
+      setCheckoutTrail(result.trail.join(","));
+      if (!result.ok) {
+        if (result.prepaidUrl) setPrepaidUrl(result.prepaidUrl);
+        setCardMessage(result.prepaidUrl ? "Whop still shows the prepaid card. After you add the new card, make sure it's the one set for this membership, then check again." : result.message);
+        return;
+      }
+      const { data } = await supabase.auth.getUser();
+      if (data.user && data.user.email?.toLowerCase() !== result.email) await supabase.auth.signOut();
+      const { error } = await supabase.auth.verifyOtp({ token_hash: result.tokenHash, type: "magiclink" });
+      setPrepaidUrl("");
+      setStatus("idle");
+      setMessage("");
+      if (error) setCheckoutMessage("Your new card is in, but we couldn't sign you in automatically. Enter the email you signed up with at the bottom of the form.");
+    } catch { setCardMessage("We couldn't check your card right now. Try again in a moment or contact our team."); }
+    finally { setCheckingCard(false); }
   }
 
   const setAnswer = (id: string, value: string) => {
@@ -319,6 +355,13 @@ export default function IntakeForm({ sessionId }: { sessionId: string }) {
       queryClient.removeQueries({ queryKey: ["checkout-owner"] });
       void navigate({ to: "/step-2" });
     } catch (error) {
+      if (error instanceof Error && error.message === PREPAID_CARD) {
+        setStatus("idle");
+        setPrepaidUrl(WHOP_BILLING_URL);
+        setPrepaidEmail(verifiedEmail);
+        window.scrollTo({ top: 0 });
+        return;
+      }
       setStatus("error");
       setMessage(error instanceof Error ? error.message : "Something went wrong. Please try again.");
     }
@@ -502,6 +545,10 @@ export default function IntakeForm({ sessionId }: { sessionId: string }) {
         </div>
       </div>
     );
+  }
+
+  if (prepaidUrl) {
+    return <PrepaidCardNotice manageUrl={prepaidUrl} checking={checkingCard} message={cardMessage} onCheckAgain={() => { void checkCardAgain(); }} />;
   }
 
   return (
