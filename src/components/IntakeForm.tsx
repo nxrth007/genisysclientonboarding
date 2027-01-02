@@ -34,6 +34,7 @@ import {
 import { ensureDeviceId } from "@/lib/device-id";
 import { submitIntake } from "@/lib/intake.functions";
 import { GBP_SETUP_STORAGE_KEY, gbpSetupLink } from "@/lib/gbp-handoff";
+import { OS_LOGIN_STORAGE_KEY, osLoginLink } from "@/lib/os-login-handoff";
 import { intakeSchema } from "@/lib/intake-validation";
 import { claimAccess } from "@/lib/checkout.functions";
 import { PREPAID_CARD, WHOP_BILLING_URL } from "@/lib/checkout-validation";
@@ -351,6 +352,10 @@ export default function IntakeForm({ sessionId, onPrepaid }: { sessionId: string
         const gbp = gbpSetupLink(result?.gbpSetupUrl);
         if (gbp) sessionStorage.setItem(GBP_SETUP_STORAGE_KEY, gbp);
         else sessionStorage.removeItem(GBP_SETUP_STORAGE_KEY);
+        // A new client: their link to choose a Genisys OS password, shown there too.
+        const os = osLoginLink(result?.osLoginUrl);
+        if (os) sessionStorage.setItem(OS_LOGIN_STORAGE_KEY, os);
+        else sessionStorage.removeItem(OS_LOGIN_STORAGE_KEY);
       } catch { /* optional storage */ }
       queryClient.removeQueries({ queryKey: ["checkout-owner"] });
       void navigate({ to: "/step-2" });

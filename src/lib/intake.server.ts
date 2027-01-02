@@ -95,7 +95,7 @@ export async function recordIntakeSubmission({ answers, filePaths, purchaseConte
       console.error("Could not add client to tracker sheet", error),
     ),
   ]);
-  return { ok: true as const, payload, slack, gbpSetupUrl: hooks.gbpSetupUrl };
+  return { ok: true as const, payload, slack, gbpSetupUrl: hooks.gbpSetupUrl, osLoginUrl: hooks.osLoginUrl };
 }
 
 /** Client tracker sheet: Client Name | Business | Contact Email | Start Date (A–D). */

@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import OnboardingHeader from "@/components/OnboardingHeader";
 import { Button } from "@/components/ui/button";
 import { GBP_SETUP_STORAGE_KEY, gbpSetupLink, isConnectLink } from "@/lib/gbp-handoff";
+import { OS_LOGIN_STORAGE_KEY, osLoginLink } from "@/lib/os-login-handoff";
 
 export const Route = createFileRoute("/step-2")({
   head: () => ({
@@ -40,21 +41,24 @@ const checklist = [
   },
 ];
 
-/** The client's Google Business Profile setup page, when the form said they don't have one. Read after load: the server never sees it. */
-function useGbpSetupLink() {
+/** A link Submit kept for this page, checked again. Read after load: the server never sees it. */
+function useKeptLink(key: string, check: (value: unknown) => string | null) {
   const [link, setLink] = useState<string | null>(null);
   useEffect(() => {
     try {
-      setLink(gbpSetupLink(sessionStorage.getItem(GBP_SETUP_STORAGE_KEY)));
+      setLink(check(sessionStorage.getItem(key)));
     } catch {
       /* optional storage */
     }
-  }, []);
+  }, [key, check]);
   return link;
 }
 
 function Step2() {
-  const gbpLink = useGbpSetupLink();
+  // Their link to choose a Genisys OS password, when they're a new client.
+  const loginLink = useKeptLink(OS_LOGIN_STORAGE_KEY, osLoginLink);
+  // Their Google Business Profile setup page, when the form said they don't have one.
+  const gbpLink = useKeptLink(GBP_SETUP_STORAGE_KEY, gbpSetupLink);
   const connect = !!gbpLink && isConnectLink(gbpLink);
   return (
     <div className="flex min-h-screen flex-col gradient-hero">
@@ -67,8 +71,24 @@ function Step2() {
           </p>
         </div>
 
-        {gbpLink ? (
+        {loginLink ? (
           <section className="mx-auto mt-10 max-w-xl rounded-xl border bg-card p-6 text-left">
+            <h2 className="text-lg font-medium text-ink">First: set up your Genisys OS login</h2>
+            <p className="mt-2 text-sm font-normal text-muted-foreground">
+              Genisys OS is where your leads, texts and calendar will be. Choose a password and you're in. We're
+              sending you this link by text and email too, so you can do it later.
+            </p>
+            <Button asChild variant="brand" size="lg" className="mt-5 w-full sm:w-auto">
+              <a href={loginLink} target="_blank" rel="noopener noreferrer">
+                Choose my password
+                <ArrowRight />
+              </a>
+            </Button>
+          </section>
+        ) : null}
+
+        {gbpLink ? (
+          <section className={`mx-auto ${loginLink ? "mt-4" : "mt-10"} max-w-xl rounded-xl border bg-card p-6 text-left`}>
             <h2 className="text-lg font-medium text-ink">
               {connect ? "Next: connect your Google profile" : "Next: get your business on Google"}
             </h2>

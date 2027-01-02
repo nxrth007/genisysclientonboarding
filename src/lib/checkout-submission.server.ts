@@ -37,8 +37,8 @@ export async function submitCheckoutIntake(
     if (updateError) console.error("Could not mark checkout onboarding complete");
     await supabaseAdmin.from("onboarding_drafts").delete().eq("user_id", userId);
     // No private answers, file URLs or Slack details in the browser response. The Google profile
-    // setup link is the client's own page, for the "You're in" page's next step.
-    return { ok: true as const, gbpSetupUrl: recorded.gbpSetupUrl };
+    // setup link and the Genisys OS login link are the client's own pages, for the "You're in" page's next steps.
+    return { ok: true as const, gbpSetupUrl: recorded.gbpSetupUrl, osLoginUrl: recorded.osLoginUrl };
   } catch {
     await supabaseAdmin.from("checkout_onboarding_submissions").update({ status: "needs_attention" }).eq("customer_email", checkout.email);
     throw new Error("Your details are saved, but our team needs to finish processing them. Please contact Lead Genisys; don't submit again.");

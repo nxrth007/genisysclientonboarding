@@ -1,5 +1,6 @@
 import { FILE_FIELD_LABEL, INTAKE_FIELDS } from "./intake-fields";
 import { gbpSetupLink } from "./gbp-handoff";
+import { osLoginLink } from "./os-login-handoff";
 import type { IntakePurchaseContext } from "./purchase-context.server";
 
 export type IntakeWebhookPayload = {
@@ -54,23 +55,26 @@ export function webhookBody(payload: IntakeWebhookPayload): string {
 
 /**
  * POST the submission to every configured webhook URL. Never throws: a failing
- * webhook must not break the client's submission. Returns the Google Business
- * Profile setup link the Lead Genisys Hub sends back for a "No" answer, if any.
+ * webhook must not break the client's submission. Returns what the Lead Genisys
+ * Hub sends back for the "You're in" page, if anything: the Google Business Profile
+ * setup link for a "No" answer, and a new client's link to their Genisys OS login.
  */
-export async function sendIntakeWebhooks(payload: IntakeWebhookPayload): Promise<{ gbpSetupUrl: string | null }> {
+export async function sendIntakeWebhooks(
+  payload: IntakeWebhookPayload,
+): Promise<{ gbpSetupUrl: string | null; osLoginUrl: string | null }> {
   const raw = process.env["INTAKE_WEBHOOK_URL"] ?? "";
   const urls = raw
     .split(",")
     .map((u) => u.trim())
     .filter((u) => /^https?:\/\//i.test(u));
-  if (urls.length === 0) return { gbpSetupUrl: null };
+  if (urls.length === 0) return { gbpSetupUrl: null, osLoginUrl: null };
 
   const secret = process.env["INTAKE_WEBHOOK_SECRET"];
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (secret) headers["X-Webhook-Secret"] = secret;
 
   const body = webhookBody(payload);
-  const links = await Promise.all(
+  const replies = await Promise.all(
     urls.map(async (url) => {
       try {
         const res = await fetch(url, {
@@ -84,13 +88,19 @@ export async function sendIntakeWebhooks(payload: IntakeWebhookPayload): Promise
           console.error(`Intake webhook to ${url} failed [${res.status}]`);
           return null;
         }
-        const reply = (await res.json().catch(() => null)) as { gbpSetupUrl?: unknown } | null;
-        return gbpSetupLink(reply?.gbpSetupUrl, url);
+        const reply = (await res.json().catch(() => null)) as {
+          gbpSetupUrl?: unknown;
+          osLoginUrl?: unknown;
+        } | null;
+        return { gbp: gbpSetupLink(reply?.gbpSetupUrl, url), os: osLoginLink(reply?.osLoginUrl, url) };
       } catch (error) {
         console.error(`Intake webhook to ${url} errored`, error);
         return null;
       }
     }),
   );
-  return { gbpSetupUrl: links.find((link) => link) ?? null };
+  return {
+    gbpSetupUrl: replies.find((r) => r?.gbp)?.gbp ?? null,
+    osLoginUrl: replies.find((r) => r?.os)?.os ?? null,
+  };
 }

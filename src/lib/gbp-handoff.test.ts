@@ -20,6 +20,12 @@ describe("gbpSetupLink", () => {
     assert.equal(gbpSetupLink(`${LINK}/other`, HOOK), null);
   });
 
+  it("accepts the Hub's new address when the form still sends to the first one", () => {
+    const moved = LINK.replace("genisys-hub.onrender.com", "os.leadgenisys.com");
+    assert.equal(gbpSetupLink(moved, HOOK), moved);
+    assert.equal(gbpSetupLink(moved), moved);
+  });
+
   it("refuses anything that isn't a setup page on the webhook's host", () => {
     assert.equal(gbpSetupLink("https://evil.example/gbp-setup/Ab3_dE-fGh1jKl2mNo3pQr4s", HOOK), null);
     assert.equal(gbpSetupLink(LINK.replace("https:", "http:"), HOOK), null);
@@ -30,6 +36,7 @@ describe("gbpSetupLink", () => {
     assert.equal(gbpSetupLink("", HOOK), null);
     assert.equal(gbpSetupLink(null, HOOK), null);
     assert.equal(gbpSetupLink({ url: LINK }, HOOK), null);
-    assert.equal(gbpSetupLink(LINK, "not a url"), null);
+    assert.equal(gbpSetupLink("https://evil.example/gbp-setup/Ab3_dE-fGh1jKl2mNo3pQr4s", "not a url"), null);
+    assert.equal(gbpSetupLink("https://evil.example/gbp-setup/Ab3_dE-fGh1jKl2mNo3pQr4s"), null);
   });
 });
